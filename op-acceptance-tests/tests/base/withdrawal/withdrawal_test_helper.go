@@ -11,7 +11,7 @@ import (
 )
 
 func TestWithdrawal(gt *testing.T, gameType gameTypes.GameType) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewMinimal(t,
 		presets.WithCompatibleTypes(compat.SysGo),
 		presets.WithTimeTravel(),

@@ -12,7 +12,7 @@ import (
 )
 
 func TestSyncTesterELSync(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSimpleWithSyncTester(t,
 		presets.WithExecutionLayerSyncOnVerifiers(),
 		presets.WithELSyncActive(),

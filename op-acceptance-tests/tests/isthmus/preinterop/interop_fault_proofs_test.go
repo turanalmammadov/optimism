@@ -11,13 +11,13 @@ import (
 )
 
 func TestPreinteropFaultProofs(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSimpleInterop(t, presets.WithIsthmusSuperSupernode(), stack.MakeCommon(sysgo.WithChallengerCannonKonaEnabled()))
 	sfp.RunSuperFaultProofTest(t, sys)
 }
 
 func TestPreinteropFaultProofs_TraceExtensionActivation(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSimpleInterop(t, presets.WithIsthmusSuperSupernode(), stack.MakeCommon(sysgo.WithChallengerCannonKonaEnabled()))
 	sfp.RunTraceExtensionActivationTest(t, sys)
 }

@@ -27,7 +27,7 @@ import (
 //   - Finalized L2 blocks have sane L1 origins (behind the L1 finalized head)
 func TestSupernodeInterop_SafeHeadTrailsLocalSafe(gt *testing.T) {
 	gt.Setenv("DEVSTACK_L2CL_KIND", "supernode")
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewTwoL2SupernodeInterop(t, 0)
 	attempts := 15 // each attempt is hardcoded with a 2s by the DSL.
 
@@ -155,7 +155,7 @@ func TestSupernodeInterop_SafeHeadTrailsLocalSafe(gt *testing.T) {
 // - Safe head advances after slower chain catches up
 func TestSupernodeInterop_SafeHeadWithUnevenProgress(gt *testing.T) {
 	gt.Setenv("DEVSTACK_L2CL_KIND", "supernode")
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewTwoL2SupernodeInterop(t, 0)
 	attempts := 15
 

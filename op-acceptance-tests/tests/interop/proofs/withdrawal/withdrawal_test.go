@@ -10,7 +10,7 @@ import (
 )
 
 func TestSuperRootWithdrawal(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSimpleInterop(t, presets.WithSuperInterop(), presets.WithTimeTravel())
 	sys.L1Network.WaitForOnline()
 

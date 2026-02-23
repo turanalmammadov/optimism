@@ -11,7 +11,7 @@ import (
 )
 
 func TestFPP(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSimpleInterop(t, presets.WithSuperInteropSupernode(), stack.MakeCommon(sysgo.WithChallengerCannonKonaEnabled()))
 
 	startTimestamp := max(sys.L2ChainA.Escape().RollupConfig().TimestampForBlock(1), sys.L2ChainB.Escape().RollupConfig().TimestampForBlock(1))
@@ -23,7 +23,7 @@ func TestFPP(gt *testing.T) {
 }
 
 func TestNextSuperRootNotFound(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSimpleInterop(t, presets.WithSuperInteropSupernode(), stack.MakeCommon(sysgo.WithChallengerCannonKonaEnabled()))
 	blockTime := sys.L2ChainA.Escape().RollupConfig().BlockTime
 

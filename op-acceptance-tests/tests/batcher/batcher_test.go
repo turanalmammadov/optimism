@@ -25,7 +25,7 @@ import (
 func TestBatcherFullChannelsAfterDowntime(gt *testing.T) {
 	gt.Skip("Skipping test until we fix nonce too high error: tx: 177 state: 176")
 
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSingleChainMultiNodeWithTestSeq(t,
 		presets.WithExecutionLayerSyncOnVerifiers(),
 		presets.WithCompatibleTypes(compat.SysGo),

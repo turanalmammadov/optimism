@@ -10,7 +10,7 @@ import (
 )
 
 func TestProposer(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSimpleInterop(t, presets.WithIsthmusSuperSupernode(), stack.MakeCommon(sysgo.WithChallengerCannonKonaEnabled()))
 
 	dgf := sys.DisputeGameFactory()

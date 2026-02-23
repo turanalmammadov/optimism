@@ -42,7 +42,7 @@ func TestPostInbox(gt *testing.T) {
 
 func TestPostInteropUpgradeComprehensive(gt *testing.T) {
 	gt.Skip("Skipping Interop Acceptance Test")
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSimpleInterop(t, presets.WithSuggestedInteropActivationOffset(60), presets.WithInteropNotAtGenesis())
 	require := t.Require()
 	logger := t.Logger()

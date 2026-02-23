@@ -14,7 +14,7 @@ import (
 // And then confirms we can finalize the chains.
 func TestUnscheduledInterop(gt *testing.T) {
 	gt.Skip("Skipping Interop Acceptance Test")
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSimpleInterop(t, presets.WithUnscheduledInterop())
 	t.Logger().Info("Checking that chain A and B can sync, even though interop is not scheduled")
 	dsl.CheckAll(t,

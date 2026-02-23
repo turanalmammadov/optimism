@@ -69,7 +69,7 @@ func newSystem(t devtest.T) *presets.SingleChainMultiNode {
 //     assemble a non canonical chain later.
 //   - With ELP2P enabled, repeated FCU attempts eventually validate and advance the canonical chain.
 func TestL2ELP2PCanonicalChainAdvancedByFCU(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := newSystem(t)
 	require := t.Require()
 	logger := t.Logger()
@@ -264,7 +264,7 @@ func TestL2ELP2PCanonicalChainAdvancedByFCU(gt *testing.T) {
 // forkchoice targets by consistently reporting SYNCING for each FCU attempt
 // and by avoiding advancement of the chain on invalid data.
 func TestELP2PFCUUnavailableHash(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := newSystem(t)
 	logger := t.Logger()
 	genesis := sys.L2ELB.BlockRefByNumber(0)
@@ -320,7 +320,7 @@ func TestELP2PFCUUnavailableHash(gt *testing.T) {
 // This validates that safe head updates are contingent on the unsafe target passing
 // appendability/sync checks first, per Engine API behavior.
 func TestSafeDoesNotAdvanceWhenUnsafeIsSyncing_NoELP2P(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := newSystem(t)
 	logger := t.Logger()
 
@@ -407,7 +407,7 @@ func TestSafeDoesNotAdvanceWhenUnsafeIsSyncing_NoELP2P(gt *testing.T) {
 // In all scenarios, both CL and EL remain at the same head height, confirming that
 // invalid payloads—whether rejected at the CL or EL—do not advance the chain.
 func TestInvalidPayloadThroughCLP2P(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := newSystem(t)
 	logger := t.Logger()
 	require := t.Require()

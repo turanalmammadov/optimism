@@ -17,7 +17,7 @@ import (
 )
 
 func TestSyncTesterHardforks(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 
 	sys := presets.NewSimpleWithSyncTester(t,
 		presets.WithCompatibleTypes(compat.SysGo),

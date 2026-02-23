@@ -27,7 +27,7 @@ func newSystem(t devtest.T) *presets.SingleChainMultiNode {
 }
 
 func TestUnsafeChainNotStalling_DisabledReqRespSync(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := newSystem(t)
 	// We don't want the safe head to move, as this can also progress the unsafe head
 	sys.L2Batcher.Stop()

@@ -11,7 +11,7 @@ import (
 )
 
 func TestPreserveDatabaseOnCLResync(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSingleChainMultiNode(t, presets.WithConsensusLayerSync(), presets.WithSafeDBEnabled(), presets.WithCompatibleTypes(compat.SysGo))
 
 	startSafeBlock := sys.L2CLB.SafeL2BlockRef().Number

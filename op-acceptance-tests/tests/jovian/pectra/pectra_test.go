@@ -11,7 +11,7 @@ import (
 )
 
 func newSystem(gt *testing.T) *presets.Minimal {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	return presets.NewMinimal(t,
 		stack.MakeCommon(sysgo.WithDeployerOptions(sysgo.WithJovianAtGenesis)),
 	)

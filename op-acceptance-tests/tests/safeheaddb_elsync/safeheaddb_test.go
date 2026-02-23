@@ -11,7 +11,7 @@ import (
 )
 
 func TestTruncateDatabaseOnELResync(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSingleChainMultiNode(t, presets.WithExecutionLayerSyncOnVerifiers(), presets.WithSafeDBEnabled(), presets.WithCompatibleTypes(compat.SysGo))
 
 	dsl.CheckAll(t,
@@ -40,7 +40,7 @@ func TestTruncateDatabaseOnELResync(gt *testing.T) {
 }
 
 func TestNotTruncateDatabaseOnRestartWithExistingDatabase(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewSingleChainMultiNode(t, presets.WithExecutionLayerSyncOnVerifiers(), presets.WithSafeDBEnabled(), presets.WithCompatibleTypes(compat.SysGo))
 
 	dsl.CheckAll(t,

@@ -28,7 +28,7 @@ const blockSizeLimit = 5_000
 // miner_setMaxDASize. It spams transactions to saturate block space and asserts that blocks are
 // filled to near capacity without exceeding the limit.
 func TestDABlockThrottling(gt *testing.T) {
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewMinimal(t,
 		presets.WithCompatibleTypes(compat.SysGo),
 		stack.MakeCommon(sysgo.WithBatcherOption(func(id stack.L2BatcherID, cfg *bss.CLIConfig) {

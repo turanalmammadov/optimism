@@ -56,7 +56,7 @@ func TestSupernodeInteropVerifiedAt(gt *testing.T) {
 // This proves the supernode waits for all chains' local safe heads before verifying.
 func TestSupernodeInteropChainLag(gt *testing.T) {
 	gt.Setenv("DEVSTACK_L2CL_KIND", "supernode")
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	sys := presets.NewTwoL2SupernodeInterop(t, 0)
 
 	blockTime := sys.L2A.Escape().RollupConfig().BlockTime

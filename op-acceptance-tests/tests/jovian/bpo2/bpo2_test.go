@@ -15,7 +15,7 @@ import (
 func newSystem(gt *testing.T) *presets.Minimal {
 	resetEnv := fusaka.ConfigureDevstackEnvVars()
 	gt.Cleanup(resetEnv)
-	t := devtest.SerialT(gt)
+	t := devtest.ParallelT(gt)
 	return presets.NewMinimal(t,
 		stack.MakeCommon(sysgo.WithDeployerOptions(
 			sysgo.WithJovianAtGenesis,
