@@ -191,6 +191,42 @@ func WithUnscheduledInterop() stack.CommonOption {
 	)
 }
 
+func NewSuperInterop(t devtest.T, opts ...stack.CommonOption) *SimpleInterop {
+	orch := NewTestOrchestrator(t, append([]stack.CommonOption{WithSuperInterop()}, opts...)...)
+	system := shim.NewSystem(t)
+	orch.Hydrate(system)
+	singleChain := singleChainInteropFromSystem(t, system, orch)
+	l2B := system.L2Network(match.Assume(t, match.L2ChainB))
+	out := &SimpleInterop{
+		SingleChainInterop: *singleChain,
+		L2ChainB:           dsl.NewL2Network(l2B, orch.ControlPlane()),
+		L2ELB:              dsl.NewL2ELNode(l2B.L2ELNode(match.Assume(t, match.FirstL2EL)), orch.ControlPlane()),
+		L2CLB:              dsl.NewL2CLNode(l2B.L2CLNode(match.Assume(t, match.FirstL2CL)), orch.ControlPlane()),
+		FaucetB:            dsl.NewFaucet(l2B.Faucet(match.Assume(t, match.FirstFaucet))),
+		L2BatcherB:         dsl.NewL2Batcher(l2B.L2Batcher(match.Assume(t, match.FirstL2Batcher))),
+	}
+	out.FunderB = dsl.NewFunder(out.Wallet, out.FaucetB, out.L2ELB)
+	return out
+}
+
+func NewIsthmusSuperSupernode(t devtest.T, opts ...stack.CommonOption) *SimpleInterop {
+	orch := NewTestOrchestrator(t, append([]stack.CommonOption{WithIsthmusSuperSupernode()}, opts...)...)
+	system := shim.NewSystem(t)
+	orch.Hydrate(system)
+	singleChain := singleChainInteropFromSystem(t, system, orch)
+	l2B := system.L2Network(match.Assume(t, match.L2ChainB))
+	out := &SimpleInterop{
+		SingleChainInterop: *singleChain,
+		L2ChainB:           dsl.NewL2Network(l2B, orch.ControlPlane()),
+		L2ELB:              dsl.NewL2ELNode(l2B.L2ELNode(match.Assume(t, match.FirstL2EL)), orch.ControlPlane()),
+		L2CLB:              dsl.NewL2CLNode(l2B.L2CLNode(match.Assume(t, match.FirstL2CL)), orch.ControlPlane()),
+		FaucetB:            dsl.NewFaucet(l2B.Faucet(match.Assume(t, match.FirstFaucet))),
+		L2BatcherB:         dsl.NewL2Batcher(l2B.L2Batcher(match.Assume(t, match.FirstL2Batcher))),
+	}
+	out.FunderB = dsl.NewFunder(out.Wallet, out.FaucetB, out.L2ELB)
+	return out
+}
+
 func NewSuperInteropSupernode(t devtest.T, opts ...stack.CommonOption) *SimpleInterop {
 	orch := NewTestOrchestrator(t, append([]stack.CommonOption{WithSuperInteropSupernode()}, opts...)...)
 	system := shim.NewSystem(t)

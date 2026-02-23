@@ -106,7 +106,7 @@ func init() {
 
 func TestInteropReadiness(gt *testing.T) {
 	t := devtest.ParallelT(gt)
-	sys := presets.NewSimpleInterop(t, presets.WithIsthmusSuperSupernode(), stack.MakeCommon(sysgo.WithChallengerCannonKonaEnabled()))
+	sys := presets.NewIsthmusSuperSupernode(t, stack.MakeCommon(sysgo.WithChallengerCannonKonaEnabled()))
 
 	t.Logger().Info("Started test")
 

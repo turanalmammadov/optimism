@@ -17,7 +17,7 @@ import (
 
 func TestChallengerPlaysGame(gt *testing.T) {
 	t := devtest.ParallelT(gt)
-	sys := presets.NewSimpleInterop(t, presets.WithIsthmusSuperSupernode(), stack.MakeCommon(sysgo.WithChallengerCannonKonaEnabled()))
+	sys := presets.NewIsthmusSuperSupernode(t, stack.MakeCommon(sysgo.WithChallengerCannonKonaEnabled()))
 	dsl.CheckAll(t,
 		sys.L2CLA.AdvancedFn(types.CrossSafe, 1, 30),
 		sys.L2CLB.AdvancedFn(types.CrossSafe, 1, 30),
