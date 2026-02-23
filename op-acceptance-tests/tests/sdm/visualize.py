@@ -47,6 +47,9 @@ def plot(summaries, tx_ratios, output_path):
         "compute_heavy": "#55A868",
         "event_emitter": "#C44E52",
         "state_bloat": "#8172B2",
+        "uniswap_v2_swap": "#DD8452",
+        "uniswap_v3_swap": "#937860",
+        "contract_deploy": "#DA8BC3",
     }
     bar_colors = [colors.get(c, "#999999") for c in categories]
 

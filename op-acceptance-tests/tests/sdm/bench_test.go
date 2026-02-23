@@ -14,7 +14,10 @@ import (
 	"github.com/ethereum-optimism/optimism/op-devstack/presets"
 	"github.com/ethereum-optimism/optimism/op-service/eth"
 	"github.com/ethereum-optimism/optimism/op-service/txplan"
+	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/lmittmann/w3"
 )
 
@@ -46,27 +49,42 @@ const stateBloatBin = "6080604052348015600e575f5ffd5b5060f28061001b5f395ff3fe608
 var (
 	funcRun     = w3.MustNewFunc("run(uint256)", "")
 	funcEmitLog = w3.MustNewFunc("emitLog(bytes32[],bytes)", "")
+
+	// Uniswap / ERC20 function selectors
+	funcMint           = w3.MustNewFunc("mint(address,uint256)", "")
+	funcApprove        = w3.MustNewFunc("approve(address,uint256)", "bool")
+	funcAddLiquidityV2 = w3.MustNewFunc("addLiquidity(address,address,uint256,uint256,uint256,uint256,address,uint256)", "uint256,uint256,uint256")
+	funcSwapV2         = w3.MustNewFunc("swapExactTokensForTokens(uint256,uint256,address[],address,uint256)", "uint256[]")
+	funcCreatePoolV3   = w3.MustNewFunc("createPool(address,address,uint24)", "address")
+	funcInitialize     = w3.MustNewFunc("initialize(uint160)", "")
+	funcAddLiquidityV3 = w3.MustNewFunc("addLiquidity(address,int24,int24,uint128)", "")
+
+	// exactInputSingle method ID — encoded manually since it takes a tuple arg.
+	exactInputSingleSig = crypto.Keccak256([]byte("exactInputSingle((address,address,uint24,address,uint256,uint256,uint256,uint160))"))[:4]
+
+	// PoolCreated event topic for extracting V3 pool addresses from receipts.
+	poolCreatedTopic = crypto.Keccak256Hash([]byte("PoolCreated(address,address,uint24,int24,address)"))
 )
 
 type benchRecord struct {
-	Type          string  `json:"type"`
-	Category      string  `json:"category,omitempty"`
-	Block         uint64  `json:"block,omitempty"`
-	TxIndex       uint    `json:"tx_index,omitempty"`
-	CanonicalGas  uint64  `json:"canonical_gas,omitempty"`
-	OPGasRefund   uint64  `json:"op_gas_refund,omitempty"`
-	EffectiveGas  int64   `json:"effective_op_gas,omitempty"`
-	RefundRatio   float64 `json:"refund_ratio,omitempty"`
-	TxCount       int     `json:"tx_count,omitempty"`
+	Type          string   `json:"type"`
+	Category      string   `json:"category,omitempty"`
+	Block         uint64   `json:"block,omitempty"`
+	TxIndex       uint     `json:"tx_index,omitempty"`
+	CanonicalGas  uint64   `json:"canonical_gas,omitempty"`
+	OPGasRefund   uint64   `json:"op_gas_refund,omitempty"`
+	EffectiveGas  int64    `json:"effective_op_gas,omitempty"`
+	RefundRatio   float64  `json:"refund_ratio,omitempty"`
+	TxCount       int      `json:"tx_count,omitempty"`
 	Categories    []string `json:"categories,omitempty"`
-	OPContainerOK bool    `json:"op_container_present,omitempty"`
-	Count         int     `json:"count,omitempty"`
-	MeanCanonical float64 `json:"mean_canonical,omitempty"`
-	MeanEffective float64 `json:"mean_effective,omitempty"`
-	MeanRatio     float64 `json:"mean_ratio,omitempty"`
-	P50Ratio      float64 `json:"p50_ratio,omitempty"`
-	P95Ratio      float64 `json:"p95_ratio,omitempty"`
-	P99Ratio      float64 `json:"p99_ratio,omitempty"`
+	OPContainerOK bool     `json:"op_container_present,omitempty"`
+	Count         int      `json:"count,omitempty"`
+	MeanCanonical float64  `json:"mean_canonical,omitempty"`
+	MeanEffective float64  `json:"mean_effective,omitempty"`
+	MeanRatio     float64  `json:"mean_ratio,omitempty"`
+	P50Ratio      float64  `json:"p50_ratio,omitempty"`
+	P95Ratio      float64  `json:"p95_ratio,omitempty"`
+	P99Ratio      float64  `json:"p99_ratio,omitempty"`
 }
 
 type txResult struct {
@@ -75,6 +93,14 @@ type txResult struct {
 	txIndex     uint
 	gasUsed     uint64
 	opGasRefund uint64
+}
+
+type uniswapSetup struct {
+	tokenA, tokenB       common.Address
+	weth                 common.Address
+	v2Factory, v2Router  common.Address
+	v3Factory, v3Pool    common.Address
+	swapRouter, v3Helper common.Address
 }
 
 func TestSDMBenchmark(gt *testing.T) {
@@ -98,6 +124,17 @@ func TestSDMBenchmark(gt *testing.T) {
 	eventLoggerAddr := alice.DeployEventLogger()
 	l.Info("Deployed EventLogger", "address", eventLoggerAddr)
 
+	// Deploy and configure Uniswap V2/V3
+	uni := setupUniswap(t, alice)
+	l.Info("Uniswap setup complete",
+		"tokenA", uni.tokenA, "tokenB", uni.tokenB,
+		"v2Router", uni.v2Router, "v3Pool", uni.v3Pool,
+		"swapRouter", uni.swapRouter)
+
+	// Precompute deploy data for contract_deploy category
+	testERC20ConstructorArgs := abiEncode([]string{"string", "string"}, "BenchToken", "BT")
+	testERC20DeployData := append(common.FromHex(testERC20Bin), testERC20ConstructorArgs...)
+
 	// Open output file
 	outputPath := os.Getenv("SDM_BENCH_OUTPUT")
 	if outputPath == "" {
@@ -108,8 +145,15 @@ func TestSDMBenchmark(gt *testing.T) {
 	defer outFile.Close()
 	enc := json.NewEncoder(outFile)
 
-	categories := []string{"eoa_transfer", "compute_heavy", "event_emitter", "state_bloat"}
+	categories := []string{
+		"eoa_transfer", "compute_heavy", "event_emitter", "state_bloat",
+		"uniswap_v2_swap", "uniswap_v3_swap", "contract_deploy",
+	}
 	txCount := 10
+
+	// Common big.Int values for swap parameters
+	swapAmount := new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil)  // 1e18 (1 token)
+	maxDeadline := new(big.Int).SetUint64(1 << 62)
 
 	// Write run config
 	err = enc.Encode(benchRecord{
@@ -137,6 +181,23 @@ func TestSDMBenchmark(gt *testing.T) {
 			case "state_bloat":
 				calldata := encodeRun(50)
 				ptx = alice.Transact(alice.Plan(), txplan.WithTo(&stateBloatAddr), txplan.WithData(calldata))
+			case "uniswap_v2_swap":
+				calldata := mustEncode(funcSwapV2,
+					swapAmount,                                           // amountIn
+					big.NewInt(0),                                        // amountOutMin
+					[]common.Address{uni.tokenA, uni.tokenB},             // path
+					alice.Address(),                                      // to
+					maxDeadline,                                          // deadline
+				)
+				ptx = alice.Transact(alice.Plan(), txplan.WithTo(&uni.v2Router), txplan.WithData(calldata), txplan.WithGasLimit(300000))
+			case "uniswap_v3_swap":
+				calldata := encodeExactInputSingle(
+					uni.tokenA, uni.tokenB, alice.Address(),
+					3000, maxDeadline, swapAmount, big.NewInt(0), big.NewInt(0),
+				)
+				ptx = alice.Transact(alice.Plan(), txplan.WithTo(&uni.swapRouter), txplan.WithData(calldata), txplan.WithGasLimit(300000))
+			case "contract_deploy":
+				ptx = alice.Transact(alice.Plan(), txplan.WithData(testERC20DeployData), txplan.WithGasLimit(500000))
 			}
 
 			receipt, err := ptx.Included.Eval(t.Ctx())
@@ -241,11 +302,183 @@ func TestSDMBenchmark(gt *testing.T) {
 	l.Info("Benchmark complete", "output", outputPath, "totalTxs", txCount*len(categories))
 }
 
+// setupUniswap deploys and configures Uniswap V2 and V3 exchanges with a
+// tokenA/tokenB pair. It provides liquidity so benchmark swaps have minimal
+// price impact.
+func setupUniswap(t devtest.T, alice *dsl.EOA) uniswapSetup {
+	l := t.Logger()
+
+	// 1. Deploy two TestERC20 tokens
+	tokenA := deployWithArgs(t, alice, testERC20Bin, abiEncode([]string{"string", "string"}, "TokenA", "TKA"))
+	tokenB := deployWithArgs(t, alice, testERC20Bin, abiEncode([]string{"string", "string"}, "TokenB", "TKB"))
+	l.Info("Deployed tokens", "tokenA", tokenA, "tokenB", tokenB)
+
+	// V3 requires token0 < token1
+	if tokenB.Cmp(tokenA) < 0 {
+		tokenA, tokenB = tokenB, tokenA
+	}
+
+	// 2. Mint tokens to alice (for V2 liquidity + swaps)
+	mintAmount := new(big.Int).Exp(big.NewInt(10), big.NewInt(24), nil) // 1e24 = 1M tokens
+	alice.Transact(alice.Plan(), txplan.WithTo(&tokenA), txplan.WithData(mustEncode(funcMint, alice.Address(), mintAmount)))
+	alice.Transact(alice.Plan(), txplan.WithTo(&tokenB), txplan.WithData(mustEncode(funcMint, alice.Address(), mintAmount)))
+	l.Info("Minted tokens to alice", "amount", mintAmount)
+
+	// 3. Deploy WETH
+	weth := alice.DeployWETH()
+	l.Info("Deployed WETH", "address", weth)
+
+	// === V2 Setup ===
+	// 4. Deploy V2Factory(feeToSetter=alice)
+	v2Factory := deployWithArgs(t, alice, uniswapV2FactoryBin, abiEncode([]string{"address"}, alice.Address()))
+	l.Info("Deployed V2Factory", "address", v2Factory)
+
+	// 5. Deploy V2Router(factory, weth)
+	v2Router := deployWithArgs(t, alice, uniswapV2Router02Bin, abiEncode([]string{"address", "address"}, v2Factory, weth))
+	l.Info("Deployed V2Router", "address", v2Router)
+
+	// 6. Approve V2Router for both tokens (max uint256)
+	maxApproval := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 255), big.NewInt(1)) // large approval
+	alice.Transact(alice.Plan(), txplan.WithTo(&tokenA), txplan.WithData(mustEncode(funcApprove, v2Router, maxApproval)))
+	alice.Transact(alice.Plan(), txplan.WithTo(&tokenB), txplan.WithData(mustEncode(funcApprove, v2Router, maxApproval)))
+
+	// 7. Add V2 liquidity: 100K tokens each side
+	v2Liquidity := new(big.Int).Exp(big.NewInt(10), big.NewInt(23), nil) // 1e23 = 100K tokens
+	maxDeadline := new(big.Int).SetUint64(1 << 62)
+	addLiqV2Data := mustEncode(funcAddLiquidityV2,
+		tokenA, tokenB,
+		v2Liquidity, v2Liquidity, // desired amounts
+		big.NewInt(0), big.NewInt(0), // min amounts
+		alice.Address(), maxDeadline,
+	)
+	alice.Transact(alice.Plan(), txplan.WithTo(&v2Router), txplan.WithData(addLiqV2Data))
+	l.Info("V2 liquidity added", "amount", v2Liquidity)
+
+	// === V3 Setup ===
+	// 8. Deploy V3Factory
+	v3Factory := deployContract(t, alice, uniswapV3FactoryBin)
+	l.Info("Deployed V3Factory", "address", v3Factory)
+
+	// 9. Create V3 pool (fee=3000 = 0.3%, tickSpacing=60)
+	createPoolData := mustEncode(funcCreatePoolV3, tokenA, tokenB, big.NewInt(3000))
+	createPoolTx := alice.Transact(alice.Plan(), txplan.WithTo(&v3Factory), txplan.WithData(createPoolData))
+	createPoolReceipt, err := createPoolTx.Included.Eval(t.Ctx())
+	t.Require().NoError(err, "createPool receipt")
+	v3Pool := extractPoolAddress(createPoolReceipt)
+	l.Info("Created V3 pool", "address", v3Pool)
+
+	// 10. Initialize V3 pool at 1:1 price (sqrtPriceX96 = 2^96)
+	sqrtPriceX96 := new(big.Int).Lsh(big.NewInt(1), 96)
+	alice.Transact(alice.Plan(), txplan.WithTo(&v3Pool), txplan.WithData(mustEncode(funcInitialize, sqrtPriceX96)))
+	l.Info("V3 pool initialized", "sqrtPriceX96", sqrtPriceX96)
+
+	// 11. Deploy V3LiquidityHelper
+	v3Helper := deployContract(t, alice, v3LiquidityHelperBin)
+	l.Info("Deployed V3LiquidityHelper", "address", v3Helper)
+
+	// 12. Mint tokens to V3 helper for liquidity provision
+	helperMint := new(big.Int).Exp(big.NewInt(10), big.NewInt(42), nil) // 1e42 (ample for full-range)
+	alice.Transact(alice.Plan(), txplan.WithTo(&tokenA), txplan.WithData(mustEncode(funcMint, v3Helper, helperMint)))
+	alice.Transact(alice.Plan(), txplan.WithTo(&tokenB), txplan.WithData(mustEncode(funcMint, v3Helper, helperMint)))
+
+	// 13. Add V3 full-range liquidity via helper
+	//     Ticks: -887220 to 887220 (max range for tickSpacing=60)
+	//     Liquidity: 1e22 (enough for <0.02% price impact per 1-token swap)
+	v3Liquidity := new(big.Int).Exp(big.NewInt(10), big.NewInt(22), nil)
+	addLiqV3Data := mustEncode(funcAddLiquidityV3,
+		v3Pool,
+		big.NewInt(-887220), big.NewInt(887220),
+		v3Liquidity,
+	)
+	alice.Transact(alice.Plan(), txplan.WithTo(&v3Helper), txplan.WithData(addLiqV3Data))
+	l.Info("V3 liquidity added", "liquidity", v3Liquidity)
+
+	// 14. Deploy SwapRouter(factory, weth)
+	swapRouter := deployWithArgs(t, alice, swapRouterBin, abiEncode([]string{"address", "address"}, v3Factory, weth))
+	l.Info("Deployed SwapRouter", "address", swapRouter)
+
+	// 15. Approve SwapRouter for alice's tokens (for V3 swaps)
+	alice.Transact(alice.Plan(), txplan.WithTo(&tokenA), txplan.WithData(mustEncode(funcApprove, swapRouter, maxApproval)))
+	alice.Transact(alice.Plan(), txplan.WithTo(&tokenB), txplan.WithData(mustEncode(funcApprove, swapRouter, maxApproval)))
+
+	return uniswapSetup{
+		tokenA:     tokenA,
+		tokenB:     tokenB,
+		weth:       weth,
+		v2Factory:  v2Factory,
+		v2Router:   v2Router,
+		v3Factory:  v3Factory,
+		v3Pool:     v3Pool,
+		swapRouter: swapRouter,
+		v3Helper:   v3Helper,
+	}
+}
+
 func deployContract(t devtest.T, eoa *dsl.EOA, hexBytecode string) common.Address {
 	tx := txplan.NewPlannedTx(eoa.Plan(), txplan.WithData(common.FromHex(hexBytecode)))
 	res, err := tx.Included.Eval(t.Ctx())
 	t.Require().NoError(err, "failed to deploy contract")
 	return res.ContractAddress
+}
+
+func deployWithArgs(t devtest.T, eoa *dsl.EOA, hexBytecode string, constructorArgs []byte) common.Address {
+	deployData := append(common.FromHex(hexBytecode), constructorArgs...)
+	tx := txplan.NewPlannedTx(eoa.Plan(), txplan.WithData(deployData))
+	res, err := tx.Included.Eval(t.Ctx())
+	t.Require().NoError(err, "failed to deploy contract with args")
+	return res.ContractAddress
+}
+
+// abiEncode packs values according to ABI types.
+func abiEncode(types []string, values ...interface{}) []byte {
+	args := make(abi.Arguments, len(types))
+	for i, t := range types {
+		ty, err := abi.NewType(t, "", nil)
+		if err != nil {
+			panic(fmt.Sprintf("bad ABI type %q: %v", t, err))
+		}
+		args[i] = abi.Argument{Type: ty}
+	}
+	data, err := args.Pack(values...)
+	if err != nil {
+		panic(fmt.Sprintf("ABI encode failed: %v", err))
+	}
+	return data
+}
+
+// mustEncode encodes function call data using a w3.Func, panicking on error.
+func mustEncode(fn *w3.Func, args ...any) []byte {
+	data, err := fn.EncodeArgs(args...)
+	if err != nil {
+		panic(fmt.Sprintf("w3 encode failed: %v", err))
+	}
+	return data
+}
+
+// encodeExactInputSingle manually builds the calldata for SwapRouter.exactInputSingle.
+// The function takes a tuple parameter, so we compute the method ID from the tuple
+// signature and encode the struct fields inline (valid for static-only tuples).
+func encodeExactInputSingle(tokenIn, tokenOut, recipient common.Address, fee uint64, deadline, amountIn, amountOutMin, sqrtPriceLimit *big.Int) []byte {
+	encoded := abiEncode(
+		[]string{"address", "address", "uint24", "address", "uint256", "uint256", "uint256", "uint160"},
+		tokenIn, tokenOut, new(big.Int).SetUint64(fee), recipient, deadline, amountIn, amountOutMin, sqrtPriceLimit,
+	)
+	result := make([]byte, 4+len(encoded))
+	copy(result, exactInputSingleSig)
+	copy(result[4:], encoded)
+	return result
+}
+
+// extractPoolAddress finds the V3 pool address from a createPool transaction receipt
+// by scanning for the PoolCreated event log.
+func extractPoolAddress(receipt *types.Receipt) common.Address {
+	for _, log := range receipt.Logs {
+		if len(log.Topics) > 0 && log.Topics[0] == poolCreatedTopic {
+			// PoolCreated data: int24 tickSpacing (32 bytes) || address pool (32 bytes)
+			return common.BytesToAddress(log.Data[32:64])
+		}
+	}
+	panic("PoolCreated event not found in receipt")
 }
 
 func encodeRun(n uint64) []byte {
