@@ -20,8 +20,8 @@ import (
 type L2ELClient string
 
 const (
-	L2ELClientGeth L2ELClient = "geth"
-	L2ELClientReth L2ELClient = "reth"
+	L2ELClientGeth           L2ELClient = "geth"
+	L2ELClientReth           L2ELClient = "reth"
 	L2ELClientRethWithProofs L2ELClient = "reth-with-proof"
 )
 
