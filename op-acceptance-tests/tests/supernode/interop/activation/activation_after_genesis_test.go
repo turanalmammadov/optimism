@@ -18,7 +18,7 @@ const InteropActivationDelay = uint64(20)
 // verified data for timestamps both before and after the activation boundary.
 func TestSupernodeInteropActivationAfterGenesis(gt *testing.T) {
 	gt.Setenv("DEVSTACK_L2CL_KIND", "supernode")
-	t := devtest.ParallelT(gt)
+	t := devtest.SerialT(gt)
 	sys := presets.NewTwoL2SupernodeInterop(t, InteropActivationDelay)
 
 	genesisTime := sys.GenesisTime

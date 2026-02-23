@@ -16,7 +16,7 @@ import (
 // All messages are valid, and no interruptions to the chains are expected.
 func TestSupernodeInteropBidirectionalMessages(gt *testing.T) {
 	gt.Setenv("DEVSTACK_L2CL_KIND", "supernode")
-	t := devtest.ParallelT(gt)
+	t := devtest.SerialT(gt)
 	sys := presets.NewTwoL2SupernodeInterop(t, 0)
 
 	// Create funded EOAs on both chains

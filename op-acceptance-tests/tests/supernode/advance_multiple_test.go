@@ -17,7 +17,7 @@ import (
 // - the two CLs are advancing unsafe and local safe heads
 func TestTwoChainProgress(gt *testing.T) {
 	gt.Setenv("DEVSTACK_L2CL_KIND", "supernode")
-	t := devtest.ParallelT(gt)
+	t := devtest.SerialT(gt)
 	sys := presets.NewTwoL2Supernode(t)
 
 	blockTime := sys.L2A.Escape().RollupConfig().BlockTime
