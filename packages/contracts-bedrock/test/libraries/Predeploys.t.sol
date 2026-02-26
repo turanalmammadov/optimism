@@ -58,14 +58,7 @@ abstract contract Predeploys_TestInit is CommonTest {
     }
 
     /// @notice Internal test function for predeploys validation across different forks.
-    function _test_predeploys(
-        Fork _fork,
-        bool _enableCrossL2Inbox,
-        bool _isCustomGasToken,
-        bool _useL2CM
-    )
-        internal
-    {
+    function _test_predeploys(Fork _fork, bool _enableCrossL2Inbox, bool _isCustomGasToken, bool _useL2CM) internal {
         uint256 count = 2048;
         uint160 prefix = uint160(0x420) << 148;
 
@@ -80,10 +73,9 @@ abstract contract Predeploys_TestInit is CommonTest {
                 continue;
             }
 
-            bool isPredeploy =
-                Predeploys.isSupportedPredeploy(
-                    addr, uint256(_fork), _enableCrossL2Inbox, _isCustomGasToken, _useL2CM, false
-                );
+            bool isPredeploy = Predeploys.isSupportedPredeploy(
+                addr, uint256(_fork), _enableCrossL2Inbox, _isCustomGasToken, _useL2CM, false
+            );
 
             bytes memory code = addr.code;
             if (isPredeploy) assertTrue(code.length > 0);
