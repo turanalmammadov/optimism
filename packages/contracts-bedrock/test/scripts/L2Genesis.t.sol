@@ -73,7 +73,7 @@ abstract contract L2Genesis_TestInit is Test {
             // If it's not a supported predeploy, skip next checks.
             if (
                 !Predeploys.isSupportedPredeploy(
-                    addr, uint256(LATEST_FORK), true, input.useCustomGasToken, input.useL2CM
+                    addr, uint256(LATEST_FORK), true, input.useCustomGasToken, input.useL2CM, input.useCompliance
                 )
             ) {
                 continue;
@@ -265,7 +265,8 @@ contract L2Genesis_Run_Test is L2Genesis_TestInit {
             gasPayingTokenSymbol: "",
             nativeAssetLiquidityAmount: type(uint248).max,
             liquidityControllerOwner: address(0x000000000000000000000000000000000000000d),
-            useL2CM: false
+            useL2CM: false,
+            useCompliance: false
         });
     }
 

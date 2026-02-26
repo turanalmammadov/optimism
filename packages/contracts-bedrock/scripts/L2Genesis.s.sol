@@ -82,6 +82,7 @@ contract L2Genesis is Script {
         uint256 nativeAssetLiquidityAmount;
         address liquidityControllerOwner;
         bool useL2CM;
+        bool useCompliance;
     }
 
     using ForkUtils for Fork;
@@ -228,7 +229,12 @@ contract L2Genesis is Script {
 
             if (
                 Predeploys.isSupportedPredeploy(
-                    addr, _input.fork, _input.deployCrossL2Inbox, _input.useCustomGasToken, _input.useL2CM
+                    addr,
+                    _input.fork,
+                    _input.deployCrossL2Inbox,
+                    _input.useCustomGasToken,
+                    _input.useL2CM,
+                    _input.useCompliance
                 )
             ) {
                 address implementation = Predeploys.predeployToCodeNamespace(addr);
@@ -278,6 +284,9 @@ contract L2Genesis is Script {
         }
         if (_input.useL2CM) {
             setConditionalDeployer(); // 2C
+        }
+        if (_input.useCompliance) {
+            setL2Compliance(); // 2D
         }
     }
 
@@ -593,6 +602,11 @@ contract L2Genesis is Script {
     /// @notice This predeploy is following the safety invariant #1.
     function setConditionalDeployer() internal {
         _setImplementationCode(Predeploys.CONDITIONAL_DEPLOYER);
+    }
+
+    /// @notice This predeploy is following the safety invariant #1.
+    function setL2Compliance() internal {
+        _setImplementationCode(Predeploys.L2_COMPLIANCE);
     }
 
     /// @notice Sets all the preinstalls.
